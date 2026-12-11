@@ -96,14 +96,24 @@ func (s MemberStatus) InChat() bool {
 // GetMemberStatus returns userID's role in chatID. A restricted user counts
 // as a member while still in the chat and as left otherwise.
 func (c *Client) GetMemberStatus(ctx context.Context, chatID, userID int64) (MemberStatus, error) {
+	m, err := c.GetMember(ctx, chatID, userID)
+	if err != nil {
+		return "", err
+	}
+	return m.Role(), nil
+}
+
+// GetMember returns userID's membership of chatID: their role and their
+// current name, which is how /stats names people without storing names.
+func (c *Client) GetMember(ctx context.Context, chatID, userID int64) (ChatMember, error) {
 	var m ChatMember
 	if err := c.call(ctx, "getChatMember", map[string]any{
 		"chat_id": chatID,
 		"user_id": userID,
 	}, &m); err != nil {
-		return "", err
+		return ChatMember{}, err
 	}
-	return m.Role(), nil
+	return m, nil
 }
 
 // SetMemberTag sets a regular member's tag (Bot API 9.5): 0-16 characters,

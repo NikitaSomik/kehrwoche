@@ -40,7 +40,7 @@ func Raw(t *testing.T) *pgx.Conn {
 	}
 	t.Cleanup(func() { _ = conn.Close(ctx) })
 
-	if _, err := conn.Exec(ctx, `DROP TABLE IF EXISTS schedules, users, schema_migrations`); err != nil {
+	if _, err := conn.Exec(ctx, `DROP TABLE IF EXISTS schedules, users, chat_activity, schema_migrations`); err != nil {
 		t.Fatalf("pgtest: reset schema: %v", err)
 	}
 	return conn
