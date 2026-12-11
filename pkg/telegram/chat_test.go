@@ -45,6 +45,16 @@ func TestGetMemberStatusError(t *testing.T) {
 	}
 }
 
+func TestSetChatAdminCommands(t *testing.T) {
+	client, body, path := capturingClient(http.StatusOK, okBody)
+	if err := client.SetChatAdminCommands(context.Background(), []Command{{Command: "stats", Description: "x"}}, -100); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(*path, "/setMyCommands") || !strings.Contains(*body, `"scope":{"chat_id":-100,"type":"chat_administrators"}`) {
+		t.Errorf("request %s %s", *path, *body)
+	}
+}
+
 func TestSetChatCommands(t *testing.T) {
 	client, body, path := capturingClient(http.StatusOK, okBody)
 	if err := client.SetChatCommands(context.Background(), []Command{{Command: "help", Description: "x"}}, 7); err != nil {

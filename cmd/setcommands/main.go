@@ -1,4 +1,5 @@
-// Command setcommands sets the command menu for the WG group (CHAT_ID), /start
+// Command setcommands sets the command menu for the WG group (CHAT_ID) and,
+// with /stats added, for the group's admins there; /start
 // alone for all private chats, and deletes the menu from the other broad
 // scopes (default, all group chats, all chat administrators), so strangers see
 // nothing but /start. Telegram's Start button shows only in a fresh chat, so
@@ -81,6 +82,9 @@ func run(ctx context.Context, show bool) error {
 	if err := bot.SetChatCommands(ctx, cmds, groupID); err != nil {
 		return fmt.Errorf("group: %w", err)
 	}
+	if err := bot.SetChatAdminCommands(ctx, botcmd.AdminMenu(), groupID); err != nil {
+		return fmt.Errorf("group admins: %w", err)
+	}
 	if err := bot.SetCommands(ctx, botcmd.PrivateMenu(), privateScope); err != nil {
 		return fmt.Errorf("scope %s: %w", privateScope, err)
 	}
@@ -94,7 +98,7 @@ func run(ctx context.Context, show bool) error {
 		}
 		names = append(names, scopeName(s))
 	}
-	fmt.Printf("pushed %d commands to the group %d\n", len(cmds), groupID)
+	fmt.Printf("pushed %d commands to the group %d, plus /stats for its admins\n", len(cmds), groupID)
 	fmt.Println("private chats: /start only; group admins get the full menu there with /start")
 	fmt.Printf("removed the menu from: %s\n", strings.Join(names, ", "))
 	return nil

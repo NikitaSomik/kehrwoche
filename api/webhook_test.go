@@ -214,7 +214,8 @@ func TestHandleMessageRouting(t *testing.T) {
 		{"banned /start is ignored", private("start"), telegram.StatusKicked, nil, ""},
 		{"anyone in the WG group gets /help", inGroup("help"), telegram.StatusMember, []string{"sendRichMessage"}, "/etage"},
 		{"/start in the WG group is ignored", inGroup("start"), telegram.StatusMember, nil, ""},
-		{"/stats without a database answers nothing", inGroup("stats"), telegram.StatusMember, nil, ""},
+		{"/stats from a member in the group is ignored", inGroup("stats"), telegram.StatusMember, nil, ""},
+		{"/stats from an admin without a database answers nothing", inGroup("stats"), telegram.StatusAdministrator, nil, ""},
 		{"another group gets nothing", inOtherGroup("help"), telegram.StatusCreator, nil, ""},
 	}
 	for _, tc := range cases {
@@ -351,5 +352,20 @@ func TestCountActivitySkips(t *testing.T) {
 	countActivity(context.Background(), lc, &telegram.Message{From: &telegram.User{ID: 1}, Text: "hi"}, "")
 	if lc.err == nil {
 		t.Error("a member's message should try the database")
+	}
+}
+
+func TestIsGroupAdmin(t *testing.T) {
+	for status, want := range map[telegram.MemberStatus]bool{
+		telegram.StatusCreator:       true,
+		telegram.StatusAdministrator: true,
+		telegram.StatusMember:        false,
+		telegram.StatusLeft:          false,
+		"":                           false, // the lookup fails: fail-closed
+	} {
+		var calls []apiCall
+		if got := isGroupAdmin(context.Background(), recordingBot(&calls, status), -100, 7); got != want {
+			t.Errorf("status %q: got %v, want %v", status, got, want)
+		}
 	}
 }

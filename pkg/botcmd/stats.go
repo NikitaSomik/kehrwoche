@@ -10,7 +10,7 @@ import (
 	"github.com/NikitaSomik/kehrwoche/pkg/users"
 )
 
-const statsDesc = "Wer hat wie viel geschrieben?"
+const statsDesc = "Wer hat wie viel geschrieben? (nur Admins)"
 
 // StatsRow is one member in /stats: the name the webhook looked up and their
 // tally. Left marks someone no longer in the group.

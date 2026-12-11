@@ -35,7 +35,8 @@ const maxUpdateBytes = 1 << 20
 //
 // Who gets what:
 //   - In the WG group (CHAT_ID) everyone gets the commands: posting there
-//     already proves membership. Other groups get nothing.
+//     already proves membership. /stats is the exception: only group admins
+//     get it, one getChatMember lookup decides. Other groups get nothing.
 //   - In private, one getChatMember lookup of the sender in the group decides
 //     (fail-closed on error or unset CHAT_ID). Group admins get every command,
 //     and their /start sets the command menu for their chat and lists them.
@@ -140,7 +141,7 @@ func handleMessage(ctx context.Context, cfg config.Config, bot *telegram.Client,
 
 	switch {
 	case status.IsAdmin() && cmd == botcmd.CmdStart:
-		if err := bot.SetChatCommands(ctx, botcmd.Menu(), msg.Chat.ID); err != nil {
+		if err := bot.SetChatCommands(ctx, botcmd.AdminMenu(), msg.Chat.ID); err != nil {
 			log.Printf("webhook: set chat commands: %v", err)
 		}
 		if err := bot.SendRich(ctx, msg.Chat.ID, botcmd.AdminStartReply()); err != nil {
@@ -180,6 +181,11 @@ func answerCommand(ctx context.Context, cfg config.Config, bot *telegram.Client,
 		return
 	}
 	if cmd == botcmd.CmdStats {
+		// Admins only. In private the sender's role was already checked; in
+		// the group a member's /stats is ignored like an unknown command.
+		if !msg.Chat.IsPrivate() && !isGroupAdmin(ctx, bot, cfg.ChatID, msg.From.ID) {
+			return
+		}
 		answerStats(ctx, cfg, bot, msg, lc)
 		return
 	}
@@ -367,4 +373,14 @@ func memberName(u *telegram.User) string {
 		return "@" + u.Username
 	}
 	return ""
+}
+
+// isGroupAdmin is fail-closed: a failed lookup counts as no.
+func isGroupAdmin(ctx context.Context, bot *telegram.Client, groupID, userID int64) bool {
+	status, err := bot.GetMemberStatus(ctx, groupID, userID)
+	if err != nil {
+		log.Printf("webhook: member status: %v", err)
+		return false
+	}
+	return status.IsAdmin()
 }

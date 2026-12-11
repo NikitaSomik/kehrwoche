@@ -88,18 +88,25 @@ func Known(cmd string) bool {
 	return ok || cmd == CmdHelp || cmd == CmdStart || cmd == CmdStats
 }
 
-// Menu is the setMyCommands list in menu order: the duty commands, /stats,
-// then /help.
+// Menu is the WG group's setMyCommands list in menu order: the duty
+// commands, then /help. /stats is admins-only, so it is left out here and
+// shown in AdminMenu.
 func Menu() []telegram.Command {
-	out := make([]telegram.Command, 0, len(commands)+2)
+	out := make([]telegram.Command, 0, len(commands)+1)
 	for _, c := range commands {
 		out = append(out, telegram.Command{Command: c.name, Description: c.desc})
 	}
-	return append(out,
-		telegram.Command{Command: CmdStats, Description: statsDesc},
-		telegram.Command{Command: CmdHelp, Description: "Alle Befehle anzeigen"},
-	)
+	return append(out, helpCommand)
 }
+
+// AdminMenu is an admin's menu in their own chat with the bot: the group's
+// menu with /stats before /help.
+func AdminMenu() []telegram.Command {
+	m := Menu()
+	return append(m[:len(m)-1], telegram.Command{Command: CmdStats, Description: statsDesc}, helpCommand)
+}
+
+var helpCommand = telegram.Command{Command: CmdHelp, Description: "Alle Befehle anzeigen"}
 
 // PrivateMenu is everyone's menu in private: Telegram's Start button shows
 // only in a fresh chat, so this keeps /start one tap away for anyone who has

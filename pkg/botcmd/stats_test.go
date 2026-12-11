@@ -63,9 +63,14 @@ func TestKnown(t *testing.T) {
 }
 
 func TestStatsInMenuAndHelp(t *testing.T) {
-	menu := Menu()
-	if len(menu) < 2 || menu[len(menu)-2].Command != CmdStats || menu[len(menu)-1].Command != CmdHelp {
-		t.Errorf("menu should end with /stats, /help: %+v", menu)
+	for _, c := range Menu() {
+		if c.Command == CmdStats {
+			t.Error("/stats is admins-only and must stay out of the group's menu")
+		}
+	}
+	admin := AdminMenu()
+	if len(admin) != len(Menu())+1 || admin[len(admin)-2].Command != CmdStats || admin[len(admin)-1].Command != CmdHelp {
+		t.Errorf("admin menu should be the group's plus /stats before /help: %+v", admin)
 	}
 	if !strings.Contains(helpMessage.Plain, "/stats — ") || !strings.Contains(helpMessage.HTML, "/stats") {
 		t.Errorf("/help does not mention /stats")

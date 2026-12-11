@@ -47,9 +47,20 @@ func (c *Client) SetCommands(ctx context.Context, cmds []Command, scope string) 
 // SetChatCommands sets the command menu of one chat (BotCommandScopeChat),
 // which takes precedence over every broader scope there.
 func (c *Client) SetChatCommands(ctx context.Context, cmds []Command, chatID int64) error {
+	return c.setChatScope(ctx, cmds, "chat", chatID)
+}
+
+// SetChatAdminCommands sets the command menu the administrators of one group
+// see there (BotCommandScopeChatAdministrators), which takes precedence over
+// the chat's own menu for them.
+func (c *Client) SetChatAdminCommands(ctx context.Context, cmds []Command, chatID int64) error {
+	return c.setChatScope(ctx, cmds, "chat_administrators", chatID)
+}
+
+func (c *Client) setChatScope(ctx context.Context, cmds []Command, scope string, chatID int64) error {
 	return c.call(ctx, "setMyCommands", map[string]any{
 		"commands": cmds,
-		"scope":    map[string]any{"type": "chat", "chat_id": chatID},
+		"scope":    map[string]any{"type": scope, "chat_id": chatID},
 	}, nil)
 }
 
