@@ -177,3 +177,30 @@ func TestUserName(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// Service messages arrive as messages from whoever caused them; /stats must
+// not count them as something that person wrote.
+func TestMessageIsService(t *testing.T) {
+	cases := map[string]bool{
+		`{"text":"hallo"}`:                         false,
+		`{"sticker":{"file_id":"x"}}`:              false,
+		`{"new_chat_members":[{"id":1}]}`:          true,
+		`{"left_chat_member":{"id":1}}`:            true,
+		`{"new_chat_title":"WG"}`:                  true,
+		`{"pinned_message":{"message_id":3}}`:      true,
+		`{"new_chat_members":[],"text":"no join"}`: false,
+	}
+	for body, want := range cases {
+		var m Message
+		if err := json.Unmarshal([]byte(body), &m); err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+		if got := m.IsService(); got != want {
+			t.Errorf("%s: IsService() = %v, want %v", body, got, want)
+		}
+	}
+	var nilMsg *Message
+	if nilMsg.IsService() {
+		t.Error("nil message reads as a service message")
+	}
+}

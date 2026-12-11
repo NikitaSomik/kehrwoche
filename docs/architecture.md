@@ -29,7 +29,7 @@ flowchart TB
   end
 
   subgraph data["Data"]
-    users["pkg/users<br/>users SQL<br/><i>webhook writes here too</i>"]
+    users["pkg/users<br/>users + chat_activity SQL<br/><i>webhook writes here too</i>"]
     schedule["pkg/schedule<br/>date rules + schedule SQL"]
     PG[("Postgres · Neon")]
   end

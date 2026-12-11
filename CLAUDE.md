@@ -32,7 +32,7 @@ Every package's doc comment says how it works — read it (`go doc ./pkg/<name>`
 
 - `api/` — the two Vercel functions: `webhook.go` (Telegram updates) and `cron.go` (the daily reminder). Who gets which command is on `Webhook`'s doc comment.
 - `pkg/schedule` — domain: duty types, recurrence (`configs`), rooms, date math, message texts; `repo.go` holds its SQL.
-- `pkg/users` — the `users` table, the only other SQL.
+- `pkg/users` — the `users` and `chat_activity` tables (`activity.go`: per-member message and command counts for `/stats`), the only other SQL.
 - `pkg/onboard` — `/start` → admin approval → room → join-request link → member.
 - `pkg/telegram` — the Bot API client and the webhook payload types.
 - `pkg/botcmd` — the slash commands; the `duties` slice drives dispatch, `/help` and the menus.

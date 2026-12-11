@@ -158,3 +158,17 @@ func TestButtonStyleAndDisabled(t *testing.T) {
 		t.Errorf("got %s, want it to contain %s", *body, want)
 	}
 }
+
+func TestGetMember(t *testing.T) {
+	client, _, path := capturingClient(http.StatusOK, `{"ok":true,"result":{"status":"member","user":{"id":7,"first_name":"Anna","last_name":"B","username":"anna"}}}`)
+	m, err := client.GetMember(context.Background(), -100, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Role() != StatusMember || m.User.Name() != "Anna B" || m.User.Username != "anna" {
+		t.Errorf("got %+v, user %+v", m, m.User)
+	}
+	if !strings.HasSuffix(*path, "/getChatMember") {
+		t.Errorf("path %s", *path)
+	}
+}

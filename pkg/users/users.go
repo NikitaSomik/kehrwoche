@@ -1,5 +1,6 @@
 // Package users is the users table: Telegram ids the bot has seen, plus the
-// onboarding's status and room. No names are stored.
+// onboarding's status and room; and chat_activity, the message counts behind
+// /stats (activity.go). No names are stored.
 package users
 
 import (
