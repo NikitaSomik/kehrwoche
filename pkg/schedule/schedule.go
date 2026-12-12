@@ -5,7 +5,7 @@
 //
 // Recurrence lives in configs: the weekly duties (toilet1, toilet2, hall,
 // floor) fall on Friday with a Fri–Sun window; laundry on Tuesday and Friday,
-// one day each. Derive new date or cadence logic from configs instead of
+// one day each; garbage on Monday, for the whole week Mon–Sun. Derive new date or cadence logic from configs instead of
 // repeating weekday literals.
 //
 // Rooms are "Zimmer N", 1..RoomCount. Time is always Europe/Berlin, and every
@@ -33,6 +33,7 @@ const (
 	DutyTypeLaundry DutyType = "laundry"
 	DutyTypeHall    DutyType = "hall"
 	DutyTypeFloor   DutyType = "floor"
+	DutyTypeGarbage DutyType = "garbage"
 )
 
 // PlanWeeks is the look-ahead horizon `/*_plan` commands show, in weeks.
@@ -49,6 +50,7 @@ const HorizonWeeks = PlanWeeks
 func AllDutyTypes() []DutyType {
 	return []DutyType{
 		DutyTypeToilet1, DutyTypeToilet2, DutyTypeHall, DutyTypeFloor, DutyTypeLaundry,
+		DutyTypeGarbage,
 	}
 }
 
@@ -158,6 +160,8 @@ func (d DutyType) Label() string {
 		return "Etage"
 	case DutyTypeLaundry:
 		return "Waschküche"
+	case DutyTypeGarbage:
+		return "Müll"
 	default:
 		return string(d)
 	}
@@ -174,6 +178,8 @@ func (d DutyType) Icon() string {
 		return "🧹"
 	case DutyTypeLaundry:
 		return "🧺"
+	case DutyTypeGarbage:
+		return "🗑️"
 	default:
 		return "🏠"
 	}
@@ -207,7 +213,11 @@ var configs = map[DutyType]dutyConfig{
 	DutyTypeHall:    {days: weeklyDays, window: weeklyWindow},
 	DutyTypeFloor:   {days: weeklyDays, window: weeklyWindow},
 	DutyTypeLaundry: {days: []time.Weekday{time.Tuesday, time.Friday}, window: 1},
+	// Announced on Monday morning; whoever has it takes the bins out all week.
+	DutyTypeGarbage: {days: []time.Weekday{time.Monday}, window: garbageWindow},
 }
+
+const garbageWindow = 7 // Mon–Sun
 
 // EventDate resolves t to the duty day it belongs to: a day within the last
 // event's window if we're still in it, otherwise the next event ahead.
@@ -260,7 +270,7 @@ func WeeklyDuties() []DutyType {
 
 // ReminderWeekdays lists every weekday the bot announces on, Monday first:
 // the weekly duties are announced the day before their shared event day, and
-// anything on its own cadence (Waschküche) on its event days themselves.
+// anything on its own cadence (Waschküche, Müll) on its event days themselves.
 // Derived from configs so /help and the cron can't tell different stories.
 func ReminderWeekdays() []time.Weekday {
 	seen := make(map[time.Weekday]bool, len(configs))

@@ -25,7 +25,7 @@ func TestDutiesFor(t *testing.T) {
 		weekday time.Weekday
 		want    []schedule.DutyType
 	}{
-		{time.Monday, nil},
+		{time.Monday, []schedule.DutyType{schedule.DutyTypeGarbage}},
 		{time.Tuesday, []schedule.DutyType{schedule.DutyTypeLaundry}},
 		{time.Wednesday, nil},
 		{time.Thursday, weeklyDuties},
@@ -164,7 +164,7 @@ func TestCron_NoDutiesToday(t *testing.T) {
 	run := cronRun{
 		cfg: config.Config{CronSecret: "abc", AdminChatID: 456},
 		bot: bot,
-		now: berlinTime(t, 2026, time.November, 2, schedule.ReminderHour, 7), // a Monday
+		now: berlinTime(t, 2026, time.November, 4, schedule.ReminderHour, 7), // a Wednesday
 	}
 	rec := httptest.NewRecorder()
 

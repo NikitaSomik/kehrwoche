@@ -8,7 +8,7 @@ import (
 )
 
 func TestAllDutyTypesHaveConfig(t *testing.T) {
-	for _, d := range []DutyType{DutyTypeToilet1, DutyTypeToilet2, DutyTypeHall, DutyTypeFloor, DutyTypeLaundry} {
+	for _, d := range AllDutyTypes() {
 		if c := configs[d]; len(c.days) == 0 || c.window == 0 {
 			t.Errorf("%s: no cadence config registered", d)
 		}
@@ -25,6 +25,7 @@ func TestDutyTypeLabel(t *testing.T) {
 		{DutyTypeHall, "Flur"},
 		{DutyTypeFloor, "Etage"},
 		{DutyTypeLaundry, "Waschküche"},
+		{DutyTypeGarbage, "Müll"},
 		{DutyType("unknown"), "unknown"},
 	}
 	for _, tc := range cases {
@@ -119,6 +120,9 @@ func TestDutyTypeWindow(t *testing.T) {
 		{"laundry tuesday", DutyTypeLaundry, "2026-07-14", "Di, 14.07"},
 		{"laundry wednesday", DutyTypeLaundry, "2026-07-15", "Fr, 17.07"},
 		{"laundry friday", DutyTypeLaundry, "2026-07-17", "Fr, 17.07"},
+		// garbage runs Mon–Sun, so any day of the week names that week
+		{"garbage monday", DutyTypeGarbage, "2026-12-14", "14.12 – 20.12"},
+		{"garbage sunday", DutyTypeGarbage, "2026-12-20", "14.12 – 20.12"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -136,6 +140,9 @@ func TestDutyTypePlanCount(t *testing.T) {
 	}
 	if got := DutyTypeLaundry.PlanCount(); got != 8 {
 		t.Errorf("laundry: got %d, want 8", got)
+	}
+	if got := DutyTypeGarbage.PlanCount(); got != 4 {
+		t.Errorf("garbage: got %d, want 4", got)
 	}
 }
 
@@ -171,9 +178,10 @@ func TestWeeklyReminderDay(t *testing.T) {
 }
 
 func TestReminderWeekdays(t *testing.T) {
-	// Thursday for the weekly duties, Tuesday and Friday for Waschküche,
-	// which is announced on its own event days. Monday-first order.
-	want := []time.Weekday{time.Tuesday, time.Thursday, time.Friday}
+	// Thursday for the weekly duties, Tuesday and Friday for Waschküche and
+	// Monday for Müll, which are announced on their own event days.
+	// Monday-first order.
+	want := []time.Weekday{time.Monday, time.Tuesday, time.Thursday, time.Friday}
 
 	got := ReminderWeekdays()
 	if len(got) != len(want) {

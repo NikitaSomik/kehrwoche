@@ -321,6 +321,7 @@ func TestHorizonGaps(t *testing.T) {
 			DutyTypeToilet2: &near,
 			DutyTypeFloor:   nil, // no rows at all
 			DutyTypeLaundry: &far,
+			DutyTypeGarbage: &far,
 		}}
 
 		gaps, err := HorizonGaps(context.Background(), q, HorizonDuties(), now)
