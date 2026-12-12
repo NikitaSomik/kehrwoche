@@ -1,7 +1,7 @@
 // Command seed generates future rows for the cleaning duties and writes them
 // to DATABASE_URL. It's a local dev tool, not a Vercel function.
 //
-// The four in-flat duties (toilet1, toilet2, Etage, Waschküche) run on our own
+// The in-flat duties (toilet1, toilet2, Etage, Waschküche, Müll) run on our own
 // weekly cycle, so they're seeded together for months ahead. Flur is
 // different: whose turn it is on the staircase is decided per floor by the
 // house, not by us, so it's only ever seeded explicitly with -duty hall, one
@@ -11,7 +11,7 @@
 //
 // Run it through Task so it picks up DATABASE_URL from .env; flags go after --:
 //
-//	task seed -- -start 2026-07-14                     # seed/continue the four
+//	task seed -- -start 2026-07-14                     # seed/continue the in-flat duties
 //	task seed -- -vacant 1,6 -regen -start 2026-08-28  # regenerate after a move-out
 //	task seed -- -vacant 1,6 -regen -start 2026-08-28 -dry
 //	task seed -- -duty laundry -weeks 12 -regen -start 2026-09-04  # one duty, shorter horizon
@@ -55,6 +55,7 @@ var rotations = map[schedule.DutyType][]int{
 	schedule.DutyTypeHall:    {1, 2, 3, 4, 5, 6, 7, 8},
 	schedule.DutyTypeFloor:   {1, 2, 3, 4, 5, 6, 7, 8},
 	schedule.DutyTypeLaundry: {8, 1, 2, 3, 4, 5, 6, 7},
+	schedule.DutyTypeGarbage: {1, 3, 4},
 }
 
 // generatable is every duty -duty accepts: the ones rotations knows a room

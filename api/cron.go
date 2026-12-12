@@ -30,13 +30,17 @@ var weeklyDuties = []schedule.DutyType{
 var weeklyReminderDay = schedule.WeeklyReminderDay()
 
 // dutiesFor picks the duties a reminder covers on a weekday: weekly duties
-// the day before their shared event day, laundry on its own event days.
+// the day before their shared event day, laundry and garbage on their own
+// event days. Each weekday has at most one of these, which is what lets the
+// reminder title use one window for all its duties; TestDutiesFor checks it.
 func dutiesFor(weekday time.Weekday) []schedule.DutyType {
 	switch {
 	case weekday == weeklyReminderDay:
 		return weeklyDuties
 	case schedule.DutyTypeLaundry.IsEventDay(weekday):
 		return []schedule.DutyType{schedule.DutyTypeLaundry}
+	case schedule.DutyTypeGarbage.IsEventDay(weekday):
+		return []schedule.DutyType{schedule.DutyTypeGarbage}
 	default:
 		return nil
 	}

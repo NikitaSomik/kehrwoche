@@ -9,8 +9,8 @@ convert between the two.
 erDiagram
   schedules {
     bigint id PK
-    varchar duty_type "toilet1, toilet2, laundry, hall, floor"
-    date duty_date "the duty day: Fri, or Tue/Fri for laundry"
+    varchar duty_type "toilet1, toilet2, laundry, hall, floor, garbage"
+    date duty_date "the duty day: Fri, Tue/Fri for laundry, Mon for garbage"
     varchar room "Zimmer 1 .. Zimmer 8"
   }
   users {
