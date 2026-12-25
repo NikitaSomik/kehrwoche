@@ -175,3 +175,53 @@ func TestOnboardingTransitions(t *testing.T) {
 		t.Errorf("request after rejection: ok=%v err=%v", ok, err)
 	}
 }
+
+// Counting adds to the member's row for the month, and the summary splits the
+// current month from the total, most active this month first.
+func TestActivity(t *testing.T) {
+	conn := pgtest.Connect(t)
+	ctx := context.Background()
+	nov := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	dec := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+
+	count := func(id int64, at time.Time, command bool, n int) {
+		t.Helper()
+		for range n {
+			if err := users.CountMessage(ctx, conn, id, at, command); err != nil {
+				t.Fatalf("count: %v", err)
+			}
+		}
+	}
+	count(1, nov, false, 10) // busy last month, quiet now
+	count(1, dec, true, 1)
+	count(2, dec, false, 3)
+	count(2, dec, true, 2)
+
+	got, since, err := users.ActivitySummary(ctx, conn, dec)
+	if err != nil {
+		t.Fatalf("summary: %v", err)
+	}
+	if since.Format(time.DateOnly) != "2026-11-01" {
+		t.Errorf("since = %s, want 2026-11-01", since)
+	}
+	want := []users.Activity{
+		{TgUserID: 2, Month: users.Counts{Messages: 3, Commands: 2}, Total: users.Counts{Messages: 3, Commands: 2}},
+		{TgUserID: 1, Month: users.Counts{Commands: 1}, Total: users.Counts{Messages: 10, Commands: 1}},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("row %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+
+	var rows int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM chat_activity`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 3 {
+		t.Errorf("got %d rows, want one per member and month (3)", rows)
+	}
+}

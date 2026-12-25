@@ -80,14 +80,33 @@ func Lookup(name string) (Handler, bool) {
 	return h, ok
 }
 
-// Menu is the setMyCommands list in menu order: the duty commands, then /help.
+// Known reports whether the bot answers cmd somewhere: a duty command, /help,
+// /start or /stats. The webhook counts only these as commands in /stats, so
+// a command meant for another bot in the group counts as a message.
+func Known(cmd string) bool {
+	_, ok := handlers[cmd]
+	return ok || cmd == CmdHelp || cmd == CmdStart || cmd == CmdStats
+}
+
+// Menu is the WG group's setMyCommands list in menu order: the duty
+// commands, then /help. /stats is admins-only, so it is left out here and
+// shown in AdminMenu.
 func Menu() []telegram.Command {
 	out := make([]telegram.Command, 0, len(commands)+1)
 	for _, c := range commands {
 		out = append(out, telegram.Command{Command: c.name, Description: c.desc})
 	}
-	return append(out, telegram.Command{Command: "help", Description: "Alle Befehle anzeigen"})
+	return append(out, helpCommand)
 }
+
+// AdminMenu is an admin's menu in their own chat with the bot: the group's
+// menu with /stats before /help.
+func AdminMenu() []telegram.Command {
+	m := Menu()
+	return append(m[:len(m)-1], telegram.Command{Command: CmdStats, Description: statsDesc}, helpCommand)
+}
+
+var helpCommand = telegram.Command{Command: CmdHelp, Description: "Alle Befehle anzeigen"}
 
 // PrivateMenu is everyone's menu in private: Telegram's Start button shows
 // only in a fresh chat, so this keeps /start one tap away for anyone who has
@@ -121,11 +140,13 @@ func buildHelpMessage() telegram.Rich {
 	}
 	cadence := fmt.Sprintf("Der Bot meldet sich hier automatisch %s gegen %d Uhr.",
 		reminderDays(), schedule.ReminderHour)
+	fmt.Fprintf(&plain, "\n/%s — %s\n", CmdStats, statsDesc)
 	plain.WriteString("\n" + cadence)
 
 	html := telegram.Title("🧽 "+helpTitle) +
 		"<p>" + telegram.Esc(helpLead) + " Tippe auf einen Befehl.</p>" +
 		telegram.HTMLTable([]string{"Bereich", "Diese Woche", fmt.Sprintf("%d Wochen", schedule.PlanWeeks)}, rows, telegram.NoHighlight) +
+		"<p>📊 /" + CmdStats + " – " + telegram.Esc(statsDesc) + "</p>" +
 		"<footer>🔔 " + telegram.Esc(cadence) + "</footer>"
 	return telegram.Rich{HTML: html, Plain: plain.String()}
 }
@@ -161,6 +182,10 @@ const (
 	CmdHelp  = "help"
 	CmdStart = "start"
 )
+
+// CmdStats is answered by the webhook itself, which looks up the members'
+// names, and rendered by StatsReply.
+const CmdStats = "stats"
 
 // StaticReply returns the canned text for /help (any chat) and /start (private
 // chat only — Telegram auto-sends /start when a user first opens the bot). ok

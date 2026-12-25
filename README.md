@@ -80,7 +80,9 @@ First run, in this order:
 4. Deploy by pushing to `main` (see [Deployment](#deployment)).
 5. Make the bot an admin of the WG group with **Add Users**
    (`can_invite_users`) and **Edit Member Tags** (`can_manage_tags`) — the
-   onboarding needs both.
+   onboarding needs both. Being an admin also lets it see every message in the
+   group, which `/stats` counts; a bot that isn't one only sees commands
+   unless its privacy mode is turned off in BotFather.
 6. `task setwebhook -- -url https://<project>.vercel.app/api/webhook` registers
    the webhook with `WEBHOOK_SECRET` and the update kinds the bot handles
    (`callback_query`, `chat_join_request` and `chat_member` among them; the

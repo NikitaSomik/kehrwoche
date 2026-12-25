@@ -214,6 +214,8 @@ func TestHandleMessageRouting(t *testing.T) {
 		{"banned /start is ignored", private("start"), telegram.StatusKicked, nil, ""},
 		{"anyone in the WG group gets /help", inGroup("help"), telegram.StatusMember, []string{"sendRichMessage"}, "/etage"},
 		{"/start in the WG group is ignored", inGroup("start"), telegram.StatusMember, nil, ""},
+		{"/stats from a member in the group is ignored", inGroup("stats"), telegram.StatusMember, nil, ""},
+		{"/stats from an admin without a database answers nothing", inGroup("stats"), telegram.StatusAdministrator, nil, ""},
 		{"another group gets nothing", inOtherGroup("help"), telegram.StatusCreator, nil, ""},
 	}
 	for _, tc := range cases {
@@ -303,5 +305,67 @@ func TestOnboardingChats(t *testing.T) {
 				t.Errorf("ok = %v, want %v", ok, c.want)
 			}
 		})
+	}
+}
+
+func TestCountMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name, cmd string
+		command   bool
+	}{
+		{"plain text", "", false},
+		{"a command the bot answers", "etage", true},
+		{"a command for another bot", "roll", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &recordingExecer{}
+			countMessage(context.Background(), e, &telegram.Message{From: &telegram.User{ID: 5}}, tc.cmd)
+			if e.calls != 1 || len(e.args) != 4 || e.args[0] != int64(5) {
+				t.Fatalf("calls %d, args %v", e.calls, e.args)
+			}
+			msgs, cmds := 1, 0
+			if tc.command {
+				msgs, cmds = 0, 1
+			}
+			if e.args[2] != msgs || e.args[3] != cmds {
+				t.Errorf("args %v, want messages %d, commands %d", e.args, msgs, cmds)
+			}
+		})
+	}
+}
+
+// Bots and service messages never reach the database at all.
+func TestCountActivitySkips(t *testing.T) {
+	for name, msg := range map[string]*telegram.Message{
+		"no sender":      {},
+		"a bot":          {From: &telegram.User{ID: 1, IsBot: true}},
+		"someone joined": {From: &telegram.User{ID: 1}, NewChatMembers: []telegram.User{{ID: 1}}},
+		"someone left":   {From: &telegram.User{ID: 1}, LeftChatMember: &telegram.User{ID: 1}},
+	} {
+		lc := &lazyConn{}
+		countActivity(context.Background(), lc, msg, "")
+		if lc.err != nil || lc.conn != nil {
+			t.Errorf("%s: tried to connect", name)
+		}
+	}
+	lc := &lazyConn{}
+	countActivity(context.Background(), lc, &telegram.Message{From: &telegram.User{ID: 1}, Text: "hi"}, "")
+	if lc.err == nil {
+		t.Error("a member's message should try the database")
+	}
+}
+
+func TestIsGroupAdmin(t *testing.T) {
+	for status, want := range map[telegram.MemberStatus]bool{
+		telegram.StatusCreator:       true,
+		telegram.StatusAdministrator: true,
+		telegram.StatusMember:        false,
+		telegram.StatusLeft:          false,
+		"":                           false, // the lookup fails: fail-closed
+	} {
+		var calls []apiCall
+		if got := isGroupAdmin(context.Background(), recordingBot(&calls, status), -100, 7); got != want {
+			t.Errorf("status %q: got %v, want %v", status, got, want)
+		}
 	}
 }

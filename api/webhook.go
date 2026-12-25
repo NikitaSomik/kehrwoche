@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	_ "time/tzdata"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/NikitaSomik/kehrwoche/pkg/botcmd"
 	"github.com/NikitaSomik/kehrwoche/pkg/config"
@@ -32,7 +35,8 @@ const maxUpdateBytes = 1 << 20
 //
 // Who gets what:
 //   - In the WG group (CHAT_ID) everyone gets the commands: posting there
-//     already proves membership. Other groups get nothing.
+//     already proves membership. /stats is the exception: only group admins
+//     get it, one getChatMember lookup decides. Other groups get nothing.
 //   - In private, one getChatMember lookup of the sender in the group decides
 //     (fail-closed on error or unset CHAT_ID). Group admins get every command,
 //     and their /start sets the command menu for their chat and lists them.
@@ -43,7 +47,10 @@ const maxUpdateBytes = 1 << 20
 //     onboardingChats) /start is a plain greeting.
 //
 // Button presses, join requests and member updates go to onboard.Flow, gated
-// by the same onboardingChats. recordUser records whoever runs a duty command.
+// by the same onboardingChats. recordUser records whoever runs a duty command,
+// and countActivity counts every message written in the WG group for /stats.
+// The bot has to see all of them: it does as a group admin, which it already
+// is for the join requests; a non-admin bot would need privacy mode off.
 func Webhook(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -114,9 +121,12 @@ func handleMessage(ctx context.Context, cfg config.Config, bot *telegram.Client,
 		return
 	}
 	if msg.Chat.ID == groupID {
+		conn := &lazyConn{url: cfg.DatabaseURL}
+		defer conn.close(ctx)
 		if cmd != "" {
-			answerCommand(ctx, cfg, bot, msg, cmd)
+			answerCommand(ctx, cfg, bot, msg, cmd, conn)
 		}
+		countActivity(ctx, conn, msg, cmd)
 		return
 	}
 	if !msg.Chat.IsPrivate() {
@@ -131,7 +141,7 @@ func handleMessage(ctx context.Context, cfg config.Config, bot *telegram.Client,
 
 	switch {
 	case status.IsAdmin() && cmd == botcmd.CmdStart:
-		if err := bot.SetChatCommands(ctx, botcmd.Menu(), msg.Chat.ID); err != nil {
+		if err := bot.SetChatCommands(ctx, botcmd.AdminMenu(), msg.Chat.ID); err != nil {
 			log.Printf("webhook: set chat commands: %v", err)
 		}
 		if err := bot.SendRich(ctx, msg.Chat.ID, botcmd.AdminStartReply()); err != nil {
@@ -139,7 +149,9 @@ func handleMessage(ctx context.Context, cfg config.Config, bot *telegram.Client,
 		}
 	case status.IsAdmin():
 		if cmd != "" {
-			answerCommand(ctx, cfg, bot, msg, cmd)
+			conn := &lazyConn{url: cfg.DatabaseURL}
+			defer conn.close(ctx)
+			answerCommand(ctx, cfg, bot, msg, cmd, conn)
 		}
 	case status == telegram.StatusKicked:
 		return
@@ -161,11 +173,20 @@ func handleMessage(ctx context.Context, cfg config.Config, bot *telegram.Client,
 	}
 }
 
-func answerCommand(ctx context.Context, cfg config.Config, bot *telegram.Client, msg *telegram.Message, cmd string) {
+func answerCommand(ctx context.Context, cfg config.Config, bot *telegram.Client, msg *telegram.Message, cmd string, lc *lazyConn) {
 	if reply, ok := botcmd.StaticReply(cmd, msg.Chat.IsPrivate()); ok {
 		if err := bot.SendRich(ctx, msg.Chat.ID, reply); err != nil {
 			log.Printf("webhook: send static: %v", err)
 		}
+		return
+	}
+	if cmd == botcmd.CmdStats {
+		// Admins only. In private the sender's role was already checked; in
+		// the group a member's /stats is ignored like an unknown command.
+		if !msg.Chat.IsPrivate() && !isGroupAdmin(ctx, bot, cfg.ChatID, msg.From.ID) {
+			return
+		}
+		answerStats(ctx, cfg, bot, msg, lc)
 		return
 	}
 
@@ -173,24 +194,18 @@ func answerCommand(ctx context.Context, cfg config.Config, bot *telegram.Client,
 	if !ok {
 		return
 	}
-	conn, err := db.Connect(ctx, cfg.DatabaseURL)
+	conn, err := lc.get(ctx)
 	if err != nil {
-		log.Printf("webhook: db connect: %v", err)
 		return
 	}
-	defer func() {
-		if err := conn.Close(ctx); err != nil {
-			log.Printf("webhook: db close: %v", err)
-		}
-	}()
 	recordUser(ctx, conn, msg)
 
-	loc, err := time.LoadLocation("Europe/Berlin")
+	now, err := berlinNow()
 	if err != nil {
 		log.Printf("webhook: load location: %v", err)
 		return
 	}
-	reply, err := handle(ctx, conn, time.Now().In(loc))
+	reply, err := handle(ctx, conn, now)
 	if err != nil {
 		log.Printf("webhook: command: %v", err)
 		return
@@ -239,4 +254,133 @@ func recordUser(ctx context.Context, conn users.Execer, msg *telegram.Message) {
 	if err := users.Record(ctx, conn, msg.From.ID); err != nil {
 		log.Printf("webhook: record user: %v", err)
 	}
+}
+
+func berlinNow() (time.Time, error) {
+	loc, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Now().In(loc), nil
+}
+
+// lazyConn opens the database on first use and only once: a /help needs
+// none, and a group message that is both answered and counted shares one. A
+// failed connect is logged once and remembered, so the rest of the update
+// doesn't retry it.
+type lazyConn struct {
+	url  string
+	conn *pgx.Conn
+	err  error
+}
+
+func (l *lazyConn) get(ctx context.Context) (*pgx.Conn, error) {
+	if l.conn == nil && l.err == nil {
+		l.conn, l.err = db.Connect(ctx, l.url)
+		if l.err != nil {
+			log.Printf("webhook: db connect: %v", l.err)
+		}
+	}
+	return l.conn, l.err
+}
+
+func (l *lazyConn) close(ctx context.Context) {
+	if l.conn == nil {
+		return
+	}
+	if err := l.conn.Close(ctx); err != nil {
+		log.Printf("webhook: db close: %v", err)
+	}
+}
+
+// countActivity counts msg for /stats once it has been answered, so the
+// bookkeeping never delays a reply, and only logs a failure. Bots (which
+// includes anonymous admins, who post as GroupAnonymousBot) and service
+// messages are left out; a command counts as a command only when the bot
+// answers it.
+func countActivity(ctx context.Context, lc *lazyConn, msg *telegram.Message, cmd string) {
+	if msg.From == nil || msg.From.IsBot || msg.IsService() {
+		return
+	}
+	conn, err := lc.get(ctx)
+	if err != nil {
+		return
+	}
+	countMessage(ctx, conn, msg, cmd)
+}
+
+func countMessage(ctx context.Context, conn users.Execer, msg *telegram.Message, cmd string) {
+	now, err := berlinNow()
+	if err != nil {
+		log.Printf("webhook: load location: %v", err)
+		return
+	}
+	if err := users.CountMessage(ctx, conn, msg.From.ID, now, botcmd.Known(cmd)); err != nil {
+		log.Printf("webhook: count message: %v", err)
+	}
+}
+
+// statsLookups caps the getChatMember calls /stats runs at once.
+const statsLookups = 8
+
+// answerStats sends /stats. Names aren't stored, so each counted member is
+// looked up in the group (getChatMember), a few at a time; a failed lookup
+// leaves the name empty rather than failing the reply.
+func answerStats(ctx context.Context, cfg config.Config, bot *telegram.Client, msg *telegram.Message, lc *lazyConn) {
+	conn, err := lc.get(ctx)
+	if err != nil {
+		return
+	}
+	now, err := berlinNow()
+	if err != nil {
+		log.Printf("webhook: load location: %v", err)
+		return
+	}
+	activity, since, err := users.ActivitySummary(ctx, conn, now)
+	if err != nil {
+		log.Printf("webhook: stats: %v", err)
+		return
+	}
+	rows := make([]botcmd.StatsRow, len(activity))
+	sem := make(chan struct{}, statsLookups)
+	var wg sync.WaitGroup
+	for i, a := range activity {
+		rows[i].Activity = a
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			m, err := bot.GetMember(ctx, cfg.ChatID, a.TgUserID)
+			if err != nil {
+				log.Printf("webhook: stats: member %d: %v", a.TgUserID, err)
+				return
+			}
+			rows[i].Name = memberName(m.User)
+			rows[i].Left = !m.Role().InChat()
+		})
+	}
+	wg.Wait()
+	if err := bot.SendRich(ctx, msg.Chat.ID, botcmd.StatsReply(rows, now, since)); err != nil {
+		log.Printf("webhook: send stats: %v", err)
+	}
+}
+
+// memberName is the member's first and last name, else their @username.
+func memberName(u *telegram.User) string {
+	if name := u.Name(); name != "" {
+		return name
+	}
+	if u != nil && u.Username != "" {
+		return "@" + u.Username
+	}
+	return ""
+}
+
+// isGroupAdmin is fail-closed: a failed lookup counts as no.
+func isGroupAdmin(ctx context.Context, bot *telegram.Client, groupID, userID int64) bool {
+	status, err := bot.GetMemberStatus(ctx, groupID, userID)
+	if err != nil {
+		log.Printf("webhook: member status: %v", err)
+		return false
+	}
+	return status.IsAdmin()
 }

@@ -45,6 +45,16 @@ func TestGetMemberStatusError(t *testing.T) {
 	}
 }
 
+func TestSetChatAdminCommands(t *testing.T) {
+	client, body, path := capturingClient(http.StatusOK, okBody)
+	if err := client.SetChatAdminCommands(context.Background(), []Command{{Command: "stats", Description: "x"}}, -100); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(*path, "/setMyCommands") || !strings.Contains(*body, `"scope":{"chat_id":-100,"type":"chat_administrators"}`) {
+		t.Errorf("request %s %s", *path, *body)
+	}
+}
+
 func TestSetChatCommands(t *testing.T) {
 	client, body, path := capturingClient(http.StatusOK, okBody)
 	if err := client.SetChatCommands(context.Background(), []Command{{Command: "help", Description: "x"}}, 7); err != nil {
@@ -156,5 +166,19 @@ func TestButtonStyleAndDisabled(t *testing.T) {
 	want := `"inline_keyboard":[[{"text":"OK","callback_data":"approve:1","style":"success"},{"text":"Erledigt","disabled":{}}]]`
 	if !strings.Contains(*body, want) || !strings.Contains(*body, `"message_id":9`) {
 		t.Errorf("got %s, want it to contain %s", *body, want)
+	}
+}
+
+func TestGetMember(t *testing.T) {
+	client, _, path := capturingClient(http.StatusOK, `{"ok":true,"result":{"status":"member","user":{"id":7,"first_name":"Anna","last_name":"B","username":"anna"}}}`)
+	m, err := client.GetMember(context.Background(), -100, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Role() != StatusMember || m.User.Name() != "Anna B" || m.User.Username != "anna" {
+		t.Errorf("got %+v, user %+v", m, m.User)
+	}
+	if !strings.HasSuffix(*path, "/getChatMember") {
+		t.Errorf("path %s", *path)
 	}
 }

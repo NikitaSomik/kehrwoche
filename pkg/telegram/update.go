@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"encoding/json"
 	"strings"
 	"unicode"
 )
@@ -82,6 +83,20 @@ type Message struct {
 	Chat      *Chat           `json:"chat"`
 	Text      string          `json:"text"`
 	Entities  []MessageEntity `json:"entities"`
+
+	// The service messages a group shows most often. They arrive as messages
+	// From whoever caused them, and IsService keeps them out of /stats.
+	NewChatMembers []User           `json:"new_chat_members"`
+	LeftChatMember *User            `json:"left_chat_member"`
+	NewChatTitle   string           `json:"new_chat_title"`
+	PinnedMessage  *json.RawMessage `json:"pinned_message"`
+}
+
+// IsService reports whether the message is one of the service messages named
+// on Message (someone joined, left, a title change, a pin) rather than
+// something a member wrote. Safe on a nil receiver.
+func (m *Message) IsService() bool {
+	return m != nil && (len(m.NewChatMembers) > 0 || m.LeftChatMember != nil || m.NewChatTitle != "" || m.PinnedMessage != nil)
 }
 
 type User struct {
