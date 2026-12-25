@@ -26,6 +26,16 @@ Always use `task` (CI runs these exact tasks — don't call `go test`/`go vet` d
 
 Before committing: `task fmt && task vet && task lint && task test`.
 
+In Claude Code a Stop hook (`.claude/hooks/verify-before-stop`) runs vet, lint and test whenever Go code, migrations or their configs differ from `main`. A failing check is fixed in the code, never loosened. Before a pull request, run the `project-review` skill.
+
+## How to work
+
+- Think first: say what you assume. When a request can be read in two ways that lead to different code, ask; when a simpler way exists, say so.
+- Simplest code that solves the problem: no features, options or abstractions nobody asked for.
+- Surgical changes: every changed line traces back to the request. Remove what your change left unused; mention other dead code, don't delete it.
+- Work towards a check: a bug fix starts with a test that reproduces it, a refactor keeps the tests green before and after.
+- The same fix failing again and again goes to the `dead-end` skill, not to another attempt.
+
 ## Where things are
 
 Every package's doc comment says how it works — read it (`go doc ./pkg/<name>`, or the top of the file) before changing the package. Function comments carry the reasoning behind the non-obvious choices; keep them current rather than restating them here.

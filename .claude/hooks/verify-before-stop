@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Stop hook: Claude does not finish while `task vet`, `task lint` or `task test`
+# fails on changed code. Exit 2 sends the output back to Claude, exit 0 lets it stop.
+#
+# It runs only when the branch or the working tree differs from main in a file the
+# checks read, and not again for a state it has already passed. A state that failed
+# is let through on the second try if nothing changed since: Claude is then stuck,
+# and the failure may not be its own (somebody's unfinished edit), so it reports.
+set -uo pipefail
+
+input=$(cat)
+cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+
+checked=('*.go' go.mod go.sum .golangci.yml Taskfile.yml vercel.json 'migrations/*.sql')
+
+base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD) || exit 0
+untracked=$(git ls-files --others --exclude-standard -- "${checked[@]}")
+if git diff --quiet "$base" -- "${checked[@]}" && [ -z "$untracked" ]; then
+    exit 0
+fi
+
+# The state: the difference from main plus the untracked files, names and contents.
+fingerprint=$({
+    echo "$base"
+    git diff --binary "$base" -- "${checked[@]}"
+    git ls-files -z --others --exclude-standard -- "${checked[@]}" |
+        while IFS= read -r -d '' f; do echo "$f $(git hash-object -- "$f")"; done
+} | git hash-object --stdin)
+state=$(git rev-parse --git-path claude-verify)
+last=$(cat "$state" 2>/dev/null)
+
+[ "$last" = "passed $fingerprint" ] && exit 0
+
+retry=false
+grep -q '"stop_hook_active": *true' <<<"$input" && retry=true
+if $retry && [ "$last" = "failed $fingerprint" ]; then
+    exit 0
+fi
+
+for tool in task golangci-lint; do
+    if ! command -v "$tool" >/dev/null; then
+        $retry && exit 0
+        echo "'$tool' is not installed, so vet, lint and test did not run. Install it, or say in the report that the checks did not run." >&2
+        exit 2
+    fi
+done
+
+for name in vet lint test; do
+    if ! output=$(task "$name" 2>&1); then
+        echo "failed $fingerprint" >"$state"
+        {
+            echo "task $name fails. Fix the code, not the check. If the cause is not your change, leave it and say so in the report."
+            tail -n 80 <<<"$output"
+        } >&2
+        exit 2
+    fi
+done
+echo "passed $fingerprint" >"$state"
