@@ -9,7 +9,7 @@ flowchart TB
   subgraph triggers["Who starts a run"]
     direction LR
     TG(["Telegram<br/>messages, buttons, join requests"])
-    VC(["Vercel Cron<br/>Tue, Thu, Fri morning"])
+    VC(["Vercel Cron<br/>Mon, Tue, Thu, Fri morning"])
     DEV(["Developer<br/>task seed / migrate / set*"])
     AI(["MCP client<br/>e.g. Claude"])
   end

@@ -30,15 +30,27 @@ type duty struct {
 	name string // command name, e.g. "etage"
 	typ  schedule.DutyType
 	what string // the duty with its article, for the menu: "die Etage"
+	// ask replaces the menu's "Wer putzt diese Woche <what>?" for a duty that
+	// isn't cleaning. Empty for the rest.
+	ask string
+}
+
+// question is the duty command's menu description.
+func (d duty) question() string {
+	if d.ask != "" {
+		return d.ask
+	}
+	return fmt.Sprintf("Wer putzt diese Woche %s?", d.what)
 }
 
 // duties are in menu order: cmd/setcommands pushes them to Telegram this way.
 var duties = []duty{
-	{"toilette1", schedule.DutyTypeToilet1, "die Toilette 1"},
-	{"toilette2", schedule.DutyTypeToilet2, "die Toilette 2"},
-	{"flur", schedule.DutyTypeHall, "den Flur"},
-	{"etage", schedule.DutyTypeFloor, "die Etage"},
-	{"waschkueche", schedule.DutyTypeLaundry, "die Waschküche"},
+	{"toilette1", schedule.DutyTypeToilet1, "die Toilette 1", ""},
+	{"toilette2", schedule.DutyTypeToilet2, "die Toilette 2", ""},
+	{"flur", schedule.DutyTypeHall, "den Flur", ""},
+	{"etage", schedule.DutyTypeFloor, "die Etage", ""},
+	{"waschkueche", schedule.DutyTypeLaundry, "die Waschküche", ""},
+	{"muell", schedule.DutyTypeGarbage, "den Müll", "Wer bringt diese Woche den Müll raus?"},
 }
 
 const planSuffix = "_plan"
@@ -58,7 +70,7 @@ var commands = func() []command {
 	out := make([]command, 0, 2*len(duties))
 	for _, d := range duties {
 		out = append(out,
-			command{d.name, fmt.Sprintf("Wer putzt diese Woche %s?", d.what), wer(d.typ)},
+			command{d.name, d.question(), wer(d.typ)},
 			command{d.planName(), fmt.Sprintf("Plan für die nächsten %d Wochen (%s)", schedule.PlanWeeks, d.typ.Label()), plan(d.typ)},
 		)
 	}

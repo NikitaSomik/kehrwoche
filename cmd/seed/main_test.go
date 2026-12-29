@@ -191,8 +191,8 @@ func TestSelectedDuties(t *testing.T) {
 				t.Fatal("hall must not be seeded by default — its weeks come from the house")
 			}
 		}
-		if len(got) != 4 {
-			t.Errorf("got %d duties, want 4", len(got))
+		if len(got) != 5 {
+			t.Errorf("got %d duties, want 5", len(got))
 		}
 	})
 

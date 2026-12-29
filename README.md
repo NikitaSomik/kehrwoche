@@ -13,7 +13,7 @@ Diagrams (architecture, onboarding, database) and the runbooks (schedule, secret
 
 ## Bot commands
 
-`/toilette1`, `/toilette2`, `/flur`, `/etage`, `/waschkueche` — who's on
+`/toilette1`, `/toilette2`, `/flur`, `/etage`, `/waschkueche`, `/muell` — who's on
 duty this week — each with a `_plan` variant for the next 4 weeks, plus `/help`
 and `/start`. All defined in `pkg/botcmd`.
 
@@ -25,7 +25,7 @@ member's `/start` gets a greeting, a banned user's nothing, anybody else's
 starts the onboarding. Anything else such a person writes is answered with a
 pointer to `/start` while the onboarding is on.
 
-On Tuesday, Thursday and Friday around 10:00 Berlin time the bot posts the
+On Monday, Tuesday, Thursday and Friday around 10:00 Berlin time the bot posts the
 reminder to the group by itself.
 
 ## Onboarding

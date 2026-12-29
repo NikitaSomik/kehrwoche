@@ -165,7 +165,7 @@ func listDuties(ctx context.Context, _ *mcp.CallToolRequest, _ listDutiesIn) (*m
 // --- on_duty ---
 
 type onDutyIn struct {
-	Duty string `json:"duty,omitempty" jsonschema:"duty key (toilet1, toilet2, hall, floor, laundry); omit for all duties"`
+	Duty string `json:"duty,omitempty" jsonschema:"duty key (toilet1, toilet2, hall, floor, laundry, garbage); omit for all duties"`
 	Date string `json:"date,omitempty" jsonschema:"date YYYY-MM-DD; defaults to today (Europe/Berlin)"`
 }
 
@@ -220,7 +220,7 @@ func onDutyHandler(loc *time.Location) mcp.ToolHandlerFor[onDutyIn, onDutyOut] {
 // --- upcoming ---
 
 type upcomingIn struct {
-	Duty  string `json:"duty,omitempty" jsonschema:"duty key (toilet1, toilet2, hall, floor, laundry); omit for every duty"`
+	Duty  string `json:"duty,omitempty" jsonschema:"duty key (toilet1, toilet2, hall, floor, laundry, garbage); omit for every duty"`
 	Weeks int    `json:"weeks,omitempty" jsonschema:"weeks to look ahead (default 4)"`
 }
 

@@ -153,6 +153,8 @@ func TestCommandsFromDuties(t *testing.T) {
 		"toilette1":        "Wer putzt diese Woche die Toilette 1?",
 		"flur":             "Wer putzt diese Woche den Flur?",
 		"waschkueche_plan": "Plan für die nächsten 4 Wochen (Waschküche)",
+		"muell":            "Wer bringt diese Woche den Müll raus?",
+		"muell_plan":       "Plan für die nächsten 4 Wochen (Müll)",
 	}
 	if len(commands) != 2*len(duties) {
 		t.Errorf("%d commands for %d duties, want two each", len(commands), len(duties))
@@ -250,7 +252,7 @@ func TestMenuValidForTelegram(t *testing.T) {
 // while the cron actually announced on three weekdays at another hour. It is
 // built from pkg/schedule now, so it moves whenever the cadence does.
 func TestHelpAnnouncesTheRealCadence(t *testing.T) {
-	for _, want := range []string{"dienstags, donnerstags und freitags", "gegen 10 Uhr"} {
+	for _, want := range []string{"montags, dienstags, donnerstags und freitags", "gegen 10 Uhr"} {
 		for _, text := range []string{helpMessage.Plain, helpMessage.HTML} {
 			if !strings.Contains(text, want) {
 				t.Errorf("helpMessage is missing %q:\n%s", want, text)
@@ -264,7 +266,7 @@ func TestHelpAnnouncesTheRealCadence(t *testing.T) {
 
 func TestReminderDaysJoinsGermanStyle(t *testing.T) {
 	got := reminderDays()
-	if got != "dienstags, donnerstags und freitags" {
+	if got != "montags, dienstags, donnerstags und freitags" {
 		t.Errorf("got %q", got)
 	}
 }
